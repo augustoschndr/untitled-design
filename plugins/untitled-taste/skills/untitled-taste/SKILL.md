@@ -13,6 +13,9 @@ One shared bar, many brands. This skill holds the method and the quality bar. Ea
 
 ## The bar
 - Components read tokens only. No raw colors, sizes or radii.
+- Tokens use shadcn's names (`background`, `foreground`, `primary`, `muted-foreground`, …). A brand changes values, never names.
+- No user-facing string in a component: every one comes from the locale message files, and the app offers a language choice. Dev-facing text (code, comments, docs) is in English.
+- Theme follows the device by default (class-based dark mode, `system` default) with Light and Dark as overrides. Check both.
 - One primary action per screen, one secondary at most.
 - Accessible by default: WCAG 2.2 AA, visible focus, labels on every control, contrast checked in light and dark.
 - Thumbs first on mobile: targets at least 44px, no hover-only features.
