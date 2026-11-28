@@ -1,0 +1,629 @@
+<title>{{PROJECT}} Reference Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: a working board. Drop zone on top, filter chips, a masonry-ish grid of reference cards; a card opens a side panel with the big image, the note and the conversation. */
+:root {
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --sunken: #eceee9;
+  --fg: #1c211e;
+  --muted: #5f6762;
+  --line: #d9ddd6;
+  --accent: #2b5a4a;
+  --accent-soft: #dfeae4;
+  --on-accent: #ffffff;
+  --claude: #8a5a2b;
+  --claude-soft: #f3e8dc;
+  --danger: #a33a2e;
+  --shade: rgba(20, 26, 22, .55);
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131614; --surface: #1b1f1c; --sunken: #232825; --fg: #e8ebe7; --muted: #9aa39d;
+    --line: #2f3531; --accent: #7fc0a6; --accent-soft: #1f3a30; --on-accent: #0f1a15;
+    --claude: #e0b183; --claude-soft: #3a2c1f; --danger: #e2786b; --shade: rgba(0,0,0,.65);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131614; --surface: #1b1f1c; --sunken: #232825; --fg: #e8ebe7; --muted: #9aa39d;
+  --line: #2f3531; --accent: #7fc0a6; --accent-soft: #1f3a30; --on-accent: #0f1a15;
+  --claude: #e0b183; --claude-soft: #3a2c1f; --danger: #e2786b; --shade: rgba(0,0,0,.65);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5;
+}
+.wrap {
+  max-width: 1200px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px;
+  display: flex; flex-direction: column; gap: 20px;
+}
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: 26px; letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; max-width: 62ch; }
+.count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+
+.drop {
+  border: 1.5px dashed var(--line); border-radius: var(--radius); background: var(--surface);
+  padding: 22px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.drop:hover, .drop:focus-visible { border-color: var(--accent); outline: none; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop-icon { width: 40px; height: 40px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+.drop-text { flex: 1 1 240px; min-width: 0; }
+.drop-text strong { display: block; font-weight: 600; }
+.drop-text span { color: var(--muted); font-size: 13px; }
+.drop-defaults { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+.status.err { color: var(--danger); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip {
+  font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  padding: 4px 11px; border-radius: 999px; cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+select {
+  font: inherit; font-size: 13px; color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 3px 8px;
+}
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  display: flex; flex-direction: column; cursor: pointer; text-align: left; font: inherit; color: inherit; padding: 0;
+  transition: border-color .15s, transform .15s;
+}
+.card:hover { border-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .card:hover { transform: translateY(-2px); } }
+.thumb { aspect-ratio: 4 / 3; max-width: 100%; background: var(--sunken); display: block; width: 100%; object-fit: cover; object-position: top center; }
+.card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tags { display: flex; gap: 5px; flex-wrap: wrap; }
+.tag { font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; padding: 1px 7px; border-radius: 4px; background: var(--sunken); color: var(--muted); }
+.tag.kind-sketch { background: var(--accent-soft); color: var(--accent); }
+.note-preview { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.note-preview.empty { color: var(--muted); font-style: italic; }
+.meta { font-size: 12px; color: var(--muted); display: flex; gap: 10px; }
+.meta .claude-mark { color: var(--claude); font-weight: 500; }
+
+.empty-state {
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  padding: 36px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 6px; align-items: center;
+}
+.empty-state strong { color: var(--fg); font-family: var(--font-display); font-weight: 500; font-size: 17px; }
+
+/* Staging: describe before adding */
+.staging { background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.staging-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.staging-head h2 { font-family: var(--font-display); font-weight: 500; font-size: 17px; margin: 0; }
+.staging-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.stage-item { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.stage-item:first-of-type { border-top: none; padding-top: 0; }
+.stage-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top center; border-radius: 6px; background: var(--sunken); max-width: 100%; }
+.stage-fields { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.stage-fields .row { align-items: center; }
+.stage-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+@media (max-width: 560px) { .stage-item { grid-template-columns: 1fr; } .stage-item img { max-height: 220px; } }
+
+/* Detail panel */
+.shade { position: fixed; inset: 0; background: var(--shade); z-index: 20; display: flex; justify-content: flex-end; }
+.panel {
+  background: var(--bg); width: min(1100px, 100%); height: 100%; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-right: env(safe-area-inset-right, 0px);
+}
+.viewer { background: var(--sunken); overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: 20px; min-width: 0; }
+.viewer img { max-width: 100%; height: auto; border-radius: 6px; display: block; }
+.side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.side-head h2 { font-family: var(--font-display); font-weight: 500; font-size: 16px; margin: 0; }
+.icon-btn { font: inherit; background: none; border: 1px solid transparent; color: var(--muted); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+.icon-btn:hover { color: var(--fg); border-color: var(--line); }
+.side-scroll { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+textarea {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px 12px; resize: vertical; min-height: 96px; width: 100%;
+}
+.saved { font-size: 12px; color: var(--muted); min-height: 1.2em; }
+.thread { display: flex; flex-direction: column; gap: 10px; }
+.msg { border-radius: 8px; padding: 8px 11px; background: var(--sunken); overflow-wrap: anywhere; white-space: pre-wrap; }
+.msg.claude { background: var(--claude-soft); }
+.msg-who { font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; margin-bottom: 2px; white-space: normal; }
+.msg.claude .msg-who { color: var(--claude); }
+.msg-who time { font-weight: 400; color: var(--muted); }
+.thread-empty { color: var(--muted); font-size: 13px; }
+.composer { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 8px; align-items: flex-end; }
+.composer textarea { min-height: 44px; height: 44px; }
+.btn {
+  font: inherit; font-weight: 500; border-radius: 8px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--on-accent); flex: none;
+}
+.btn[disabled] { opacity: .5; cursor: default; }
+.btn.ghost { background: none; color: var(--fg); border-color: var(--line); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+.danger-zone { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.link-danger { font: inherit; font-size: 13px; background: none; border: none; color: var(--danger); cursor: pointer; padding: 0; text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .panel { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow: auto; height: 100%; }
+  .viewer { max-height: 45vh; padding: 12px; }
+  .side { border-left: none; min-height: 55vh; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>{{PROJECT}} reference board</h1>
+      <p class="sub">Drop screenshots you like, say what you like about each one, and talk them through with Claude. Claude reads this board and files each reference into the design docs.</p>
+    </div>
+    <span class="count" id="count"></span>
+  </header>
+
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Add images">
+    <div class="drop-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg>
+    </div>
+    <div class="drop-text">
+      <strong>Drop images here, paste, or click to choose</strong>
+      <span>PNG, JPG, WebP or GIF, up to 20 MB each. Several at once is fine.</span>
+    </div>
+    <div class="drop-defaults" id="defaults">
+      <label for="def-kind">New ones are</label>
+      <select id="def-kind"><option value="style">Style reference</option><option value="sketch">My sketch</option></select>
+      <label for="def-layer">for</label>
+      <select id="def-layer"></select>
+    </div>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
+  <div class="status" id="status" role="status"></div>
+
+  <section class="staging" id="staging" hidden aria-labelledby="staging-title">
+    <div class="staging-head">
+      <div>
+        <h2 id="staging-title">Describe before adding</h2>
+        <p>Point at what you like and say why you picked it. You can edit this later too.</p>
+      </div>
+    </div>
+    <div id="stage-list"></div>
+    <div class="stage-actions">
+      <button class="btn ghost" type="button" id="stage-cancel">Discard</button>
+      <button class="btn" type="button" id="stage-add">Add to board</button>
+    </div>
+  </section>
+
+  <div class="filters" id="filters" aria-label="Filter references"></div>
+
+  <div id="board"></div>
+</div>
+
+<div class="shade" id="shade" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+    <div class="viewer"><img id="big" alt=""></div>
+    <div class="side">
+      <div class="side-head">
+        <h2 id="panel-title">Reference</h2>
+        <button class="icon-btn" id="close" aria-label="Close">Close</button>
+      </div>
+      <div class="side-scroll">
+        <div class="field">
+          <span class="label">What it is</span>
+          <div class="row" id="kind-row"></div>
+        </div>
+        <div class="field">
+          <span class="label">Where it applies</span>
+          <div class="row" id="layer-row"></div>
+        </div>
+        <div class="field">
+          <label class="label" for="note">Description: what you like and why</label>
+          <textarea id="note" rows="6" placeholder="What: the leads table and the KPI row above it.&#10;Why: dense but calm, no boxes around numbers, one accent color. This is how I picture the main screen."></textarea>
+          <span class="saved" id="saved"></span>
+        </div>
+        <div class="field">
+          <span class="label">Conversation</span>
+          <div class="thread" id="thread"></div>
+        </div>
+        <div class="danger-zone" id="danger"></div>
+      </div>
+      <form class="composer" id="composer">
+        <textarea id="reply" placeholder="Ask Claude or add a thought" aria-label="Write a comment"></textarea>
+        <button class="btn" id="send" type="submit">Send</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // CONFIG: set the areas for this project. Keep "general" last: it is the fallback
+  // and those references go to untitled-design taste/references/.
+  const LAYERS = [
+    ["portal", "Portal"], ["pwa", "Portal on mobile"], ["general", "General taste"]
+  ];
+  const KINDS = [["style", "Style reference"], ["sketch", "My sketch"]];
+  const layerName = id => (LAYERS.find(l => l[0] === id) || [id, id])[1];
+  const kindName = id => (KINDS.find(k => k[0] === id) || [id, id])[1];
+
+  const $ = id => document.getElementById(id);
+  const state = { refs: [], filter: "all", openId: null, me: null, db: null, assets: null, canWrite: true, loaded: false };
+  let unsubComments = null;
+  let noteTimer = null;
+
+  // Defaults selector
+  const defLayer = $("def-layer");
+  LAYERS.forEach(([v, n]) => { const o = document.createElement("option"); o.value = v; o.textContent = n; defLayer.appendChild(o); });
+  try {
+    const k = localStorage.getItem("ref-def-kind"); if (k) $("def-kind").value = k;
+    const l = localStorage.getItem("ref-def-layer"); if (l) defLayer.value = l;
+  } catch (e) {}
+  ["def-kind", "def-layer"].forEach(id => $(id).addEventListener("change", e => {
+    try { localStorage.setItem("ref-" + id, e.target.value); } catch (err) {}
+  }));
+  $("defaults").addEventListener("click", e => e.stopPropagation());
+
+  const setStatus = (msg, err) => { const s = $("status"); s.textContent = msg || ""; s.classList.toggle("err", !!err); };
+  const fmtTime = iso => {
+    try { return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+    catch (e) { return ""; }
+  };
+  const imgUrl = r => "/_blob/" + r.assetId;
+
+  // Filters
+  function renderFilters() {
+    const f = $("filters"); f.textContent = "";
+    const counts = {};
+    state.refs.forEach(r => { counts[r.layer] = (counts[r.layer] || 0) + 1; counts["k:" + r.kind] = (counts["k:" + r.kind] || 0) + 1; });
+    const add = (val, label) => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.type = "button";
+      const n = val === "all" ? state.refs.length : (counts[val] || 0);
+      b.textContent = label + (n ? " · " + n : "");
+      b.setAttribute("aria-pressed", String(state.filter === val));
+      b.onclick = () => { state.filter = val; renderFilters(); renderBoard(); };
+      f.appendChild(b);
+    };
+    add("all", "All");
+    add("k:sketch", "My sketch");
+    add("k:style", "Style");
+    const sep = document.createElement("span"); sep.className = "sep"; f.appendChild(sep);
+    LAYERS.forEach(([v, n]) => add(v, n));
+  }
+
+  function visibleRefs() {
+    const f = state.filter;
+    if (f === "all") return state.refs;
+    if (f.startsWith("k:")) return state.refs.filter(r => r.kind === f.slice(2));
+    return state.refs.filter(r => r.layer === f);
+  }
+
+  function renderBoard() {
+    const board = $("board"); board.textContent = "";
+    $("count").textContent = state.loaded ? state.refs.length + (state.refs.length === 1 ? " reference" : " references") : "";
+    const list = visibleRefs();
+    if (!list.length) {
+      const e = document.createElement("div"); e.className = "empty-state";
+      const s = document.createElement("strong");
+      const p = document.createElement("span");
+      if (!state.loaded) { s.textContent = "Loading the board"; p.textContent = "Your references will show up here."; }
+      else if (!state.db) { s.textContent = "This board can't load here"; p.textContent = "Open it while signed in to claude.ai to add and see references."; }
+      else if (state.refs.length) { s.textContent = "Nothing in this filter yet"; p.textContent = "Pick another filter, or drop an image with these settings."; }
+      else { s.textContent = "No references yet"; p.textContent = "Drop your first screenshot above. Then write a line on what you like about it."; }
+      e.append(s, p); board.appendChild(e); return;
+    }
+    const grid = document.createElement("div"); grid.className = "grid";
+    list.forEach(r => {
+      const c = document.createElement("button"); c.className = "card"; c.type = "button";
+      c.setAttribute("aria-label", "Open reference: " + (r.note || "no note yet"));
+      const img = document.createElement("img"); img.className = "thumb"; img.loading = "lazy"; img.alt = ""; img.src = imgUrl(r);
+      const body = document.createElement("div"); body.className = "card-body";
+      const tags = document.createElement("div"); tags.className = "tags";
+      const t1 = document.createElement("span"); t1.className = "tag kind-" + r.kind; t1.textContent = r.kind === "sketch" ? "Sketch" : "Style";
+      const t2 = document.createElement("span"); t2.className = "tag"; t2.textContent = layerName(r.layer);
+      tags.append(t1, t2);
+      const note = document.createElement("p"); note.className = "note-preview" + (r.note ? "" : " empty");
+      note.textContent = r.note || "No description yet. Open to add one.";
+      const meta = document.createElement("div"); meta.className = "meta";
+      const when = document.createElement("span"); when.textContent = fmtTime(r.createdAt);
+      meta.appendChild(when);
+      if (r.commentCount) {
+        const cc = document.createElement("span"); cc.textContent = r.commentCount + (r.commentCount === 1 ? " comment" : " comments"); meta.appendChild(cc);
+      }
+      if (r.claudeReplied) { const cm = document.createElement("span"); cm.className = "claude-mark"; cm.textContent = "Claude replied"; meta.appendChild(cm); }
+      body.append(tags, note, meta);
+      c.append(img, body);
+      c.onclick = () => openRef(r.id);
+      grid.appendChild(c);
+    });
+    board.appendChild(grid);
+  }
+
+  // Detail
+  function chipRow(el, options, current, onPick) {
+    el.textContent = "";
+    options.forEach(([v, n]) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = n;
+      b.setAttribute("aria-pressed", String(current === v));
+      b.disabled = !state.canWrite;
+      b.onclick = () => onPick(v);
+      el.appendChild(b);
+    });
+  }
+
+  function currentRef() { return state.refs.find(r => r.id === state.openId); }
+
+  function renderDetail() {
+    const r = currentRef();
+    if (!r) { closeRef(); return; }
+    $("big").src = imgUrl(r);
+    $("big").alt = r.note ? "Reference: " + r.note.slice(0, 80) : "Reference image";
+    $("panel-title").textContent = r.kind === "sketch" ? "Sketch" : "Style reference";
+    chipRow($("kind-row"), KINDS, r.kind, v => patch(r.id, { kind: v }));
+    chipRow($("layer-row"), LAYERS, r.layer, v => patch(r.id, { layer: v }));
+    const note = $("note");
+    if (document.activeElement !== note) note.value = r.note || "";
+    note.disabled = !state.canWrite;
+    renderDanger(false);
+  }
+
+  function renderDanger(confirming) {
+    const d = $("danger"); d.textContent = "";
+    if (!state.canWrite) return;
+    if (!confirming) {
+      const b = document.createElement("button"); b.className = "link-danger"; b.type = "button"; b.textContent = "Remove this reference";
+      b.onclick = () => renderDanger(true); d.appendChild(b); return;
+    }
+    const t = document.createElement("span"); t.textContent = "Remove the image and its notes for good?";
+    const yes = document.createElement("button"); yes.className = "btn danger"; yes.type = "button"; yes.textContent = "Remove";
+    const no = document.createElement("button"); no.className = "btn ghost"; no.type = "button"; no.textContent = "Keep it";
+    yes.onclick = () => removeRef(state.openId);
+    no.onclick = () => renderDanger(false);
+    d.append(t, yes, no);
+  }
+
+  function openRef(id) {
+    state.openId = id;
+    $("shade").hidden = false;
+    $("saved").textContent = "";
+    $("reply").value = "";
+    renderDetail();
+    subscribeComments(id);
+    setTimeout(() => { const r = currentRef(); (r && !r.note && state.canWrite ? $("note") : $("close")).focus(); }, 30);
+  }
+  function closeRef() {
+    flushNote();
+    state.openId = null;
+    $("shade").hidden = true;
+    if (unsubComments) { unsubComments(); unsubComments = null; }
+    $("thread").textContent = "";
+  }
+  $("close").onclick = closeRef;
+  $("shade").addEventListener("click", e => { if (e.target === $("shade")) closeRef(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("shade").hidden) closeRef(); });
+
+  async function patch(id, data) {
+    if (!state.db) return;
+    try { await state.db.doc("refs/" + id).update(data); }
+    catch (e) { setStatus("Couldn't save that change. Try again in a moment.", true); }
+  }
+
+  // Note autosave
+  let pendingNote = null;
+  $("note").addEventListener("input", e => {
+    pendingNote = { id: state.openId, text: e.target.value };
+    $("saved").textContent = "Saving…";
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(flushNote, 700);
+  });
+  $("note").addEventListener("blur", () => flushNote());
+  async function flushNote() {
+    clearTimeout(noteTimer);
+    if (!pendingNote) return;
+    const p = pendingNote; pendingNote = null;
+    const r = state.refs.find(x => x.id === p.id);
+    if (r && r.note === p.text) { $("saved").textContent = "Saved"; return; }
+    try { await state.db.doc("refs/" + p.id).update({ note: p.text, updatedAt: new Date().toISOString() }); if (state.openId === p.id) $("saved").textContent = "Saved"; }
+    catch (e) { if (state.openId === p.id) $("saved").textContent = "Not saved. Check your connection and type again."; }
+  }
+
+  // Comments
+  function subscribeComments(id) {
+    if (unsubComments) unsubComments();
+    const thread = $("thread"); thread.textContent = "";
+    if (!state.db) return;
+    unsubComments = state.db.collection("refs/" + id + "/comments").orderBy("createdAt", "asc").onSnapshot(snap => {
+      thread.textContent = "";
+      if (snap.empty) {
+        const e = document.createElement("div"); e.className = "thread-empty";
+        e.textContent = "No comments yet. Ask Claude what it sees, or add context for later.";
+        thread.appendChild(e); return;
+      }
+      snap.docs.forEach(d => {
+        const c = d.data();
+        const isClaude = c.author === "claude";
+        const m = document.createElement("div"); m.className = "msg" + (isClaude ? " claude" : "");
+        const who = document.createElement("div"); who.className = "msg-who";
+        const name = document.createElement("span");
+        name.textContent = isClaude ? "Claude" : (c.author && c.author === state.me ? "You" : "Teammate");
+        const t = document.createElement("time"); t.textContent = fmtTime(c.createdAt);
+        who.append(name, t);
+        const body = document.createElement("div"); body.textContent = String(c.text || "");
+        m.append(who, body); thread.appendChild(m);
+      });
+    }, () => {
+      thread.textContent = "";
+      const e = document.createElement("div"); e.className = "thread-empty"; e.textContent = "Comments couldn't load. Close and reopen this reference.";
+      thread.appendChild(e);
+    });
+  }
+
+  $("composer").addEventListener("submit", async e => {
+    e.preventDefault();
+    const text = $("reply").value.trim();
+    const r = currentRef();
+    if (!text || !r || !state.db) return;
+    $("send").disabled = true;
+    try {
+      const cid = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await state.db.doc("refs/" + r.id + "/comments/" + cid).set({ text, author: state.me || "member", createdAt: new Date().toISOString() });
+      $("reply").value = "";
+      await state.db.doc("refs/" + r.id).update({ commentCount: (r.commentCount || 0) + 1, lastCommentAt: new Date().toISOString(), awaitingClaude: true });
+    } catch (err) { setStatus("Couldn't send that comment. Try again.", true); }
+    $("send").disabled = false;
+  });
+  $("reply").addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("composer").requestSubmit(); }
+  });
+
+  async function removeRef(id) {
+    const r = state.refs.find(x => x.id === id);
+    if (!r) return;
+    try {
+      const cs = await state.db.collection("refs/" + id + "/comments").get();
+      for (const d of cs.docs) await state.db.doc("refs/" + id + "/comments/" + d.id).delete();
+      await state.db.doc("refs/" + id).delete();
+      if (state.assets && r.assetId) { try { await state.assets.delete(r.assetId); } catch (e) {} }
+      closeRef();
+      setStatus("Reference removed.");
+    } catch (e) { setStatus("Couldn't remove it. Try again.", true); }
+  }
+
+  // Uploads
+  const fileInput = $("file");
+  const drop = $("drop");
+  drop.addEventListener("click", () => { if (state.assets) fileInput.click(); });
+  drop.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === drop) { e.preventDefault(); drop.click(); } });
+  fileInput.addEventListener("change", () => { handleFiles([...fileInput.files]); fileInput.value = ""; });
+  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => handleFiles([...(e.dataTransfer?.files || [])]));
+  window.addEventListener("dragover", e => e.preventDefault());
+  window.addEventListener("drop", e => { if (!drop.contains(e.target)) { e.preventDefault(); handleFiles([...(e.dataTransfer?.files || [])]); } });
+  document.addEventListener("paste", e => {
+    if (e.target && (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT")) return;
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.length) handleFiles(files);
+  });
+
+  // Staging: every dropped image waits here for its description
+  const staged = [];
+  let stageSeq = 0;
+  function handleFiles(files) {
+    files = files.filter(f => f.type.startsWith("image/"));
+    if (!files.length) { setStatus("Only images can go on the board.", true); return; }
+    if (!state.assets || !state.db) { setStatus("Uploading isn't available in this view. Open the board on claude.ai while signed in.", true); return; }
+    syncStageInputs();
+    files.forEach(f => staged.push({ key: "s" + (stageSeq++), file: f, url: URL.createObjectURL(f), note: "", kind: $("def-kind").value, layer: defLayer.value }));
+    setStatus("");
+    renderStaging();
+    const first = document.querySelector("#stage-list textarea:not([data-filled])");
+    if (first) first.focus();
+  }
+  function syncStageInputs() {
+    staged.forEach(s => {
+      const ta = document.getElementById("note-" + s.key); if (ta) s.note = ta.value;
+      const k = document.getElementById("kind-" + s.key); if (k) s.kind = k.value;
+      const l = document.getElementById("layer-" + s.key); if (l) s.layer = l.value;
+    });
+  }
+  function makeSelect(id, options, value, label) {
+    const sel = document.createElement("select"); sel.id = id; sel.setAttribute("aria-label", label);
+    options.forEach(([v, n]) => { const o = document.createElement("option"); o.value = v; o.textContent = n; sel.appendChild(o); });
+    sel.value = value; return sel;
+  }
+  function renderStaging() {
+    const list = $("stage-list"); list.textContent = "";
+    $("staging").hidden = staged.length === 0;
+    $("staging-title").textContent = staged.length === 1 ? "Describe before adding" : "Describe these " + staged.length + " before adding";
+    staged.forEach(s => {
+      const item = document.createElement("div"); item.className = "stage-item";
+      const img = document.createElement("img"); img.src = s.url; img.alt = s.file.name || "New reference";
+      const fields = document.createElement("div"); fields.className = "stage-fields";
+      const lab = document.createElement("label"); lab.className = "label"; lab.htmlFor = "note-" + s.key; lab.textContent = "Description: what you like and why";
+      const ta = document.createElement("textarea"); ta.id = "note-" + s.key; ta.rows = 4; ta.value = s.note;
+      if (s.note) ta.dataset.filled = "1";
+      ta.placeholder = "What: the leads table and the KPI row above it.\nWhy: dense but calm, no boxes around numbers, one accent color.";
+      ta.addEventListener("input", () => { s.note = ta.value; });
+      const row = document.createElement("div"); row.className = "row";
+      const k = makeSelect("kind-" + s.key, KINDS, s.kind, "What it is");
+      k.onchange = () => { s.kind = k.value; };
+      const l = makeSelect("layer-" + s.key, LAYERS, s.layer, "Where it applies");
+      l.onchange = () => { s.layer = l.value; };
+      const rm = document.createElement("button"); rm.type = "button"; rm.className = "link-danger"; rm.textContent = "Remove";
+      rm.onclick = () => { syncStageInputs(); URL.revokeObjectURL(s.url); staged.splice(staged.indexOf(s), 1); renderStaging(); };
+      row.append(k, l, rm);
+      fields.append(lab, ta, row);
+      item.append(img, fields);
+      list.appendChild(item);
+    });
+  }
+  $("stage-cancel").onclick = () => { staged.forEach(s => URL.revokeObjectURL(s.url)); staged.length = 0; renderStaging(); };
+  $("stage-add").onclick = async () => {
+    syncStageInputs();
+    if (!staged.length) return;
+    const btn = $("stage-add"); btn.disabled = true; $("stage-cancel").disabled = true;
+    const total = staged.length; let done = 0, failed = 0, missing = 0;
+    for (const s of [...staged]) {
+      setStatus("Uploading " + (done + failed + 1) + " of " + total + "…");
+      try {
+        const up = await state.assets.upload(s.file);
+        const id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await state.db.doc("refs/" + id).set({
+          assetId: up.id, kind: s.kind, layer: s.layer, note: s.note.trim(), fileName: s.file.name || "",
+          author: state.me || "member", createdAt: new Date().toISOString(), commentCount: 0
+        });
+        if (!s.note.trim()) missing++;
+        URL.revokeObjectURL(s.url); staged.splice(staged.indexOf(s), 1);
+        done++;
+      } catch (e) { failed++; }
+    }
+    btn.disabled = false; $("stage-cancel").disabled = false;
+    renderStaging();
+    if (failed) setStatus(done + " added, " + failed + " failed. Images must be under 20 MB. The failed ones are still here to try again.", true);
+    else setStatus((done === 1 ? "Added to the board." : done + " added to the board.") + (missing ? " " + missing + " still need a description." : ""));
+  };
+
+  // Boot
+  renderFilters(); renderBoard();
+  (async () => {
+    const [db, assets, user] = await Promise.all([
+      window.claude?.use?.("db") ?? null, window.claude?.use?.("assets") ?? null, window.claude?.use?.("user") ?? null
+    ]);
+    state.db = db; state.assets = assets;
+    if (user) {
+      try { state.me = await user.id(); } catch (e) {}
+      try { const w = await user.can("data.write"); if (w === false) state.canWrite = false; } catch (e) {}
+    }
+    if (!assets || !state.canWrite) { drop.hidden = true; }
+    if (!db) { state.loaded = true; renderBoard(); return; }
+    const timer = setTimeout(() => { if (!state.loaded) { state.loaded = true; renderBoard(); } }, 10000);
+    db.collection("refs").orderBy("createdAt", "desc").onSnapshot(snap => {
+      clearTimeout(timer);
+      state.loaded = true;
+      state.refs = snap.docs.map(d => {
+        const x = d.data() || {};
+        return {
+          id: d.id, assetId: String(x.assetId || ""), kind: x.kind === "sketch" ? "sketch" : "style",
+          layer: (LAYERS.some(l => l[0] === x.layer) ? x.layer : "general"), note: String(x.note || ""),
+          createdAt: x.createdAt, commentCount: Number(x.commentCount) || 0, claudeReplied: !!x.claudeReplied
+        };
+      });
+      renderFilters(); renderBoard();
+      if (state.openId) renderDetail();
+    }, () => { clearTimeout(timer); state.loaded = true; setStatus("The board couldn't load. Reload the page.", true); renderBoard(); });
+  })();
+})();
+</script>

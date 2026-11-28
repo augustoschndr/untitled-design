@@ -10,6 +10,7 @@ Shared design taste for every untitledfolderr.co folder: the method, the quality
 | `taste/references/` | General references (product, sites, mobile, brand) and `screens/` |
 | `skills.md` | Vetted third-party design skills, with source and version |
 | `tooling/` | General agent tools and their status |
+| `tooling/reference-board/` | The default references board for every project |
 | `packages/` | Later: tokens and ui, once a second folder needs them |
 
 ## Use it in a folder's repo
