@@ -7,13 +7,17 @@ People drop images, write a description of what they like and why, tag each one,
 ## Set it up (Claude)
 1. Copy `board.html`. Replace `{{PROJECT}}` with the product name.
 2. Edit `LAYERS` (the `CONFIG` comment) to the areas of this project. Ask which areas exist before guessing. Keep `general` last.
-3. Publish it as an Artifact with `capabilities: {db: {}, assets: {}, user: {}}`. Share the link in the thread.
+3. Publish it as an Artifact with `capabilities: {db: {}, assets: {}, user: {}, comments: {}}`. Share the link in the thread.
 4. If the project has a Figma file, offer the Figma connector too. Read frames from it instead of asking for exports.
 
 ## Data shape
 - `refs/{id}`: `assetId`, `kind` (`style` or `sketch`), `layer`, `note` (the description), `fileName`, `author`, `createdAt`, `commentCount`, `claudeReplied`, `awaitingClaude`.
 - `refs/{id}/comments/{cid}`: `text`, `author` (a viewer id, or `claude`), `createdAt`.
+- `meta/handoff`: `sentAt`, `total`, `missing`, `viaComment`, `awaitingClaude`. Written by the "Send to Claude" button.
 - The image is served at `/_blob/{assetId}`.
+
+## Hand-off
+The "Send to Claude" button at the bottom posts a comment to Claude on the board, which wakes the session watching it. If that can't reach a session, the page asks the person to say "done" in the thread. Either way `meta/handoff` is set; clear `awaitingClaude` once you've reviewed.
 
 ## Read and reply (Claude)
 - List `refs` with ArtifactData. Fetch an image with the Artifact `read` action, `path` set to the `assetId`.
