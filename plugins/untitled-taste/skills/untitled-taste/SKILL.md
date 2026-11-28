@@ -7,6 +7,9 @@ description: Shared design bar for every untitledfolderr.co folder. Use when bui
 
 One shared bar, many brands. This skill holds the method and the quality bar. Each folder owns its look: colors, type, imagery and motion live in that folder's tokens and `docs/design/brand.md`. Never apply one folder's brand to another.
 
+## References step
+Every app or website starts with a references thread. Publish the reference board from `tooling/reference-board/` (see its README), with this project's areas. Collect, discuss and file references before writing `brand.md`.
+
 ## Before building
 1. Read the folder's `docs/design/brand.md`, `principles.md` and tokens. If brand.md is empty, ask for a direction before inventing one.
 2. Find the one bright element of the screen: the content people came for (a photo, a chart, a document). Everything else is quiet chrome.
