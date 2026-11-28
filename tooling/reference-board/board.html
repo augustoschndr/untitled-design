@@ -117,6 +117,13 @@ select {
 .stage-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 @media (max-width: 560px) { .stage-item { grid-template-columns: 1fr; } .stage-item img { max-height: 220px; } }
 
+/* Hand-off */
+.handoff { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; }
+.handoff-text { flex: 1 1 280px; min-width: 0; }
+.handoff-text strong { display: block; font-family: var(--font-display); font-weight: 500; font-size: 16px; }
+.handoff-text span { color: var(--muted); font-size: 13px; }
+.handoff-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
 /* Detail panel */
 .shade { position: fixed; inset: 0; background: var(--shade); z-index: 20; display: flex; justify-content: flex-end; }
 .panel {
@@ -209,6 +216,16 @@ textarea {
   <div class="filters" id="filters" aria-label="Filter references"></div>
 
   <div id="board"></div>
+
+  <section class="handoff" id="handoff" aria-labelledby="handoff-title">
+    <div class="handoff-text">
+      <strong id="handoff-title">Done adding?</strong>
+      <span id="handoff-sub">Send the board to Claude. Claude reviews every reference, replies on the cards, and files them into the design docs.</span>
+    </div>
+    <div class="handoff-actions" id="handoff-actions">
+      <button class="btn" type="button" id="handoff-btn">Send to Claude</button>
+    </div>
+  </section>
 </div>
 
 <div class="shade" id="shade" hidden>
@@ -596,8 +613,66 @@ textarea {
     else setStatus((done === 1 ? "Added to the board." : done + " added to the board.") + (missing ? " " + missing + " still need a description." : ""));
   };
 
+  // Hand-off to Claude
+  let commentsApi = null;
+  let lastHandoff = null;
+  function renderHandoff(confirming) {
+    const actions = $("handoff-actions"); actions.textContent = "";
+    const sub = $("handoff-sub");
+    const total = state.refs.length;
+    const missing = state.refs.filter(r => !r.note.trim()).length;
+    if (lastHandoff && lastHandoff.sentAt) {
+      $("handoff-title").textContent = "Sent to Claude " + fmtTime(lastHandoff.sentAt);
+    } else {
+      $("handoff-title").textContent = "Done adding?";
+    }
+    if (!total) { sub.textContent = "Add references first. Then send the board to Claude for review."; }
+    else if (confirming) {
+      sub.textContent = "Send " + total + (total === 1 ? " reference" : " references") + " to Claude" + (missing ? ". " + missing + " still " + (missing === 1 ? "has" : "have") + " no description." : ".");
+    } else {
+      sub.textContent = lastHandoff && lastHandoff.sentAt
+        ? "Added more since? Send again and Claude picks up the new ones."
+        : "Send the board to Claude. Claude reviews every reference, replies on the cards, and files them into the design docs.";
+    }
+    if (!total || !state.canWrite) return;
+    if (!confirming) {
+      const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.id = "handoff-btn";
+      b.textContent = lastHandoff && lastHandoff.sentAt ? "Send again" : "Send to Claude";
+      b.onclick = () => renderHandoff(true);
+      actions.appendChild(b); return;
+    }
+    const no = document.createElement("button"); no.className = "btn ghost"; no.type = "button"; no.textContent = "Not yet";
+    no.onclick = () => renderHandoff(false);
+    const yes = document.createElement("button"); yes.className = "btn"; yes.type = "button"; yes.textContent = "Send now";
+    yes.onclick = () => sendHandoff(yes, total, missing);
+    actions.append(no, yes);
+  }
+  async function sendHandoff(btn, total, missing) {
+    btn.disabled = true;
+    const byLayer = LAYERS.map(([v, n]) => [n, state.refs.filter(r => r.layer === v).length]).filter(x => x[1]).map(x => x[0] + ": " + x[1]).join(", ");
+    const sketches = state.refs.filter(r => r.kind === "sketch").length;
+    const text = "References are ready for review. " + total + " in total (" + byLayer + "). " + sketches + " are sketches." + (missing ? " " + missing + " have no description yet." : "") + " Please review them, reply on the cards, and file them.";
+    let sent = false;
+    try {
+      if (!commentsApi) commentsApi = await (window.claude?.use?.("comments") ?? null);
+      if (commentsApi && (await commentsApi.canSendToClaude()) === "available") {
+        const anchor = await commentsApi.anchorFor($("handoff"));
+        await commentsApi.sendToClaude({ anchor, text });
+        sent = true;
+      }
+    } catch (e) { sent = false; }
+    const at = new Date().toISOString();
+    try {
+      const ref = state.db.doc("meta/handoff");
+      await ref.set({ sentAt: at, total, missing, viaComment: sent, awaitingClaude: true });
+    } catch (e) {}
+    lastHandoff = { sentAt: at };
+    renderHandoff(false);
+    setStatus(sent ? "Sent. Claude will reply on the cards and in the project thread." : "Saved as ready. Claude couldn't be reached from here, so say \"done\" in the project thread and Claude will pick it up.", !sent);
+  }
+
   // Boot
-  renderFilters(); renderBoard();
+  renderFilters(); renderBoard(); renderHandoff(false);
   (async () => {
     const [db, assets, user] = await Promise.all([
       window.claude?.use?.("db") ?? null, window.claude?.use?.("assets") ?? null, window.claude?.use?.("user") ?? null
@@ -610,6 +685,10 @@ textarea {
     if (!assets || !state.canWrite) { drop.hidden = true; }
     if (!db) { state.loaded = true; renderBoard(); return; }
     const timer = setTimeout(() => { if (!state.loaded) { state.loaded = true; renderBoard(); } }, 10000);
+    db.doc("meta/handoff").onSnapshot(d => {
+      lastHandoff = d.exists ? d.data() : null;
+      if (!document.querySelector("#handoff-actions .ghost")) renderHandoff(false);
+    }, () => {});
     db.collection("refs").orderBy("createdAt", "desc").onSnapshot(snap => {
       clearTimeout(timer);
       state.loaded = true;
@@ -622,6 +701,7 @@ textarea {
         };
       });
       renderFilters(); renderBoard();
+      if (!document.querySelector("#handoff-actions .ghost")) renderHandoff(false);
       if (state.openId) renderDetail();
     }, () => { clearTimeout(timer); state.loaded = true; setStatus("The board couldn't load. Reload the page.", true); renderBoard(); });
   })();
