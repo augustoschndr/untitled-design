@@ -1,0 +1,11 @@
+{
+  "name": "untitled-design",
+  "owner": { "name": "untitledfolderr.co" },
+  "plugins": [
+    {
+      "name": "untitled-taste",
+      "source": "./plugins/untitled-taste",
+      "description": "Shared design principles and the review every untitledfolderr.co screen goes through."
+    }
+  ]
+}
